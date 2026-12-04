@@ -282,6 +282,7 @@ footer b{color:var(--white)}
 </head>
 <body>
 
+<div id="cloudMsg" class="err" role="alert" hidden style="padding:8px 16px;background:#fff"></div>
 <header class="top">
 <div class="wrap">
 <p class="brand">Wag &amp; Whisker</p>
@@ -473,8 +474,10 @@ const DEFAULT_PRODUCTS = [
 {id:'sheba', name:'Sheba', pet:'cats', price:300, note:'Premium wet cat food.', img:'images/sheba.jpg'}
 ];
 // starting stock and low-stock level are sample values; change them in Shop admin > Inventory
+// data lives in the online database; these are shown until it loads
+const DB = {accounts: {}, orders: [], reviews: []};
+const copy = (v) => JSON.parse(JSON.stringify(v));
 function loadProducts() {
-  try { const saved = JSON.parse(localStorage.getItem('ww_products') || 'null'); if (Array.isArray(saved)) return saved; } catch (e) {}
   return DEFAULT_PRODUCTS.map((p) => Object.assign({category: 'Food', stock: 20, low: 5}, p));
 }
 let PRODUCTS = loadProducts();
@@ -489,9 +492,11 @@ function syncSoldOut(list) {
   return changed ? out : list;
 }
 function saveProducts(list) {
-list = syncSoldOut(list);
-  try { localStorage.setItem('ww_products', JSON.stringify(list)); } catch (e) { return false; }
-  PRODUCTS = list; return true;
+  list = syncSoldOut(list);
+  const before = PRODUCTS;
+  PRODUCTS = list;
+  if (window.CLOUD) window.CLOUD.writeProducts(before, list); // only the admin writes to the database
+  return true;
 }
 const stockOf = (id) => { const p = PRODUCTS.find((x) => x.id === id); return p && !p.archived ? p.stock : 0; };
 const activeProducts = () => PRODUCTS.filter((p) => !p.archived);
@@ -522,7 +527,7 @@ return '<div class="steps">' + STAGES.map((x, i) => '<span class="step ' + (i <=
 '<p class="muted">' + esc(STAGE_TEXT[status] || STAGE_TEXT.received) + '</p>';
 }
 const S = {editMe:false, mePhoto:null, meMsg:'', me:false, meTab:null, doneSeen:{}, skip:{}, voucher:'', vOpen:false, vMsg:'', cartEdit:false, reviewing:false, lastOrderId:null, pay:'gcash', draft:{name:'', phone:'', address:'', notes:'', payRef:'', proof:'', proofName:''}, cart:{}, customer:null, pending:null, filter:'all', cat:'all', q:'', tab:'dashboard', prodView:'active', stockView:'all', edit:null, photo:'', mode:'pickup', copied:false, checkErr:'', authMode:'signup'};
-try { S.customer = JSON.parse(localStorage.getItem('ww_customer') || 'null'); } catch (e) { S.customer = null; }
+S.customer = null; // set after the online database confirms the login
 try { S.cart = JSON.parse(localStorage.getItem('ww_cart') || '{}'); } catch (e) { S.cart = {}; }
 
 const $ = (id) => document.getElementById(id);
@@ -532,14 +537,8 @@ const cartCount = () => Object.keys(S.cart).reduce((n, k) => n + S.cart[k], 0);
 const saveCart = () => { try { localStorage.setItem('ww_cart', JSON.stringify(S.cart)); } catch (e) {} };
 const product = (id) => PRODUCTS.find((p) => p.id === id);
 
-/* ----- accounts (stored in this browser only) ----- */
-function accounts() { try { return JSON.parse(localStorage.getItem('ww_accounts') || '{}'); } catch (e) { return {}; } }
-function saveAccounts(a) { try { localStorage.setItem('ww_accounts', JSON.stringify(a)); return true; } catch (e) { return false; } }
-async function hashPw(salt, pw) {
-const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pw));
-return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
+/* ----- accounts (from the online database) ----- */
+function accounts() { return copy(DB.accounts); }
 /* ----- render ----- */
 function renderHeader() {
 $('cartCount').textContent = cartCount();
@@ -556,7 +555,7 @@ function cartButton(p) {
   return '<button class="solid cartbtn" data-add="' + p.id + '" aria-label="' + esc(label + ': ' + p.name) + '" title="' + label + '"' + (full ? ' disabled' : '') + '>' + CART_ICON + '</button>';
 }
 // product reviews: one per customer per product
-let REVIEWS = (() => { try { return JSON.parse(localStorage.getItem('ww_reviews') || '[]'); } catch (e) { return []; } })();
+let REVIEWS = [];
 const reviewsFor = (id) => REVIEWS.filter((r) => r.product === id);
 const starText = (n) => '<span class="stars" aria-label="' + n + ' out of 5 stars">' + '★'.repeat(n) + '<span>' + '★'.repeat(5 - n) + '</span></span>';
 function ratingLine(id) {
@@ -584,18 +583,18 @@ function reviewsHtml(id) {
       (d.msg ? '<p class="strong" role="status">' + esc(d.msg) + '</p>' : '');
   }
   return '<h3>Ratings and reviews</h3>' + ratingLine(id) + form +
-    list.map((r) => '<div class="review"><b>' + esc(r.name) + '</b>' + (bought(r.user, id) ? ' <small class="muted">Verified buyer</small>' : '') + '<br>' + starText(r.stars) + '<br><span>' + esc(r.text) + '</span></div>').join('');
+    list.map((r) => '<div class="review"><b>' + esc(r.name) + '</b>' + (r.verified || bought(r.user, id) ? ' <small class="muted">Verified buyer</small>' : '') + '<br>' + starText(r.stars) + '<br><span>' + esc(r.text) + '</span></div>').join('');
 }
-function saveReview() {
+async function saveReview() {
   const d = S.rev;
   if (!S.customer || !d) return;
   d.text = $('revText').value.trim();
   if (!d.stars) { d.msg = 'Tap a star to choose your rating.'; renderProduct(); return; }
-  REVIEWS = REVIEWS.filter((r) => !(r.product === d.id && r.user === d.user));
-  REVIEWS.push({product: d.id, user: d.user, name: S.customer.name, stars: d.stars, text: d.text, date: new Date().toISOString()});
-  try { localStorage.setItem('ww_reviews', JSON.stringify(REVIEWS)); d.msg = 'Thank you for your review!'; }
-  catch (e) { d.msg = 'Posted for now only: this preview is blocking saving.'; }
-  renderAll();
+  try {
+    await window.CLOUD.saveReview({product: d.id, user: S.customer.username, name: S.customer.name, stars: d.stars, text: d.text, verified: bought(S.customer.username, d.id), date: new Date().toISOString()});
+    d.msg = 'Thank you for your review!';
+  } catch (e) { d.msg = 'Could not post your review. Check your internet and try again.'; }
+  renderProduct();
 }
 function renderProduct() {
   const p = S.view && product(S.view) && !product(S.view).archived && product(S.view);
@@ -636,9 +635,11 @@ function renderCart() { renderCheckout(); }
 function showPay(on) { $('payview').hidden = !on; if (on) { renderCheckout(); $('closePay').focus(); } }
 /* ----- order helpers ----- */
 function saveOrders(list) {
-  localStorage.setItem('ww_orders', JSON.stringify(list));
+  const before = DB.orders;
+  DB.orders = copy(list);
+  if (window.CLOUD) window.CLOUD.writeOrders(before, DB.orders);
 }
-function ordersList() { try { return JSON.parse(localStorage.getItem('ww_orders') || '[]'); } catch (e) { return []; } }
+function ordersList() { return copy(DB.orders); }
 function lastOrder() { return ordersList().find((o) => o.id === S.lastOrderId) || null; }
 const fmtDate = (iso) => iso ? new Date(iso).toLocaleString('en-PH', {dateStyle: 'medium', timeStyle: 'short'}) : '';
 const cashName = (mode) => mode === 'delivery' ? 'Cash on delivery' : 'Cash on pickup';
@@ -860,12 +861,11 @@ let placing = false;
 async function confirmOrder() {
   if (placing) return;
   placing = true;
-  try { placeNow(); } finally { placing = false; }
+  try { await placeNow(); } finally { placing = false; }
 }
-function placeNow() {
+async function placeNow() {
   const items = itemsFromCart();
   if (!items.length) { S.reviewing = false; S.checkErr = 'Add at least one item to your order.'; return renderAll(); }
-  PRODUCTS = loadProducts();
   if (items.some((i) => i.qty > stockOf(i.id))) {
     clampCart(); S.reviewing = false; S.checkErr = 'Stock changed. Your cart was updated, please check it and review again.'; return renderAll();
   }
@@ -878,11 +878,14 @@ function placeNow() {
     payment: S.pay, payRef: S.pay === 'gcash' ? d.payRef.trim() : '', proof: S.pay === 'gcash' ? d.proof : '',
     items: items, total: finalTotal(), voucher: discountOf(t.total) ? S.voucher : '', unpriced: t.unpriced, status: 'received'
   };
-  const list = ordersList();
-  list.unshift(order);
-  try { saveOrders(list); }
-  catch (e) { S.reviewing = false; S.checkErr = 'Could not save this order on your device (storage is full). Please delete old orders, or text the order to the shop.'; return renderAll(); }
-  moveStock(items, -1);
+  try { await window.CLOUD.placeOrder(order); }
+  catch (e) {
+    S.reviewing = false;
+    S.checkErr = e.message === 'stock' ? 'Stock changed. Please check your cart and review again.' :
+      e.message === 'setup' ? 'The shop is not ready yet. The admin needs to log in once to upload the products.' :
+      'Could not send your order. Check your internet and try again.';
+    return renderAll();
+  }
   S.lastOrderId = order.id; S.reviewing = false; S.copied = false; S.checkErr = '';
   items.forEach((i) => delete S.cart[i.id]); saveCart(); S.voucher = '';
   S.draft = blankDraft();
@@ -894,24 +897,22 @@ function editHtml(c, photo) {
   const field = (id, label, value, type) => '<label>' + label + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(value || '') + '"></label>';
   return '<div class="sc-box"><b>Edit profile</b><div class="sc-v"><span class="ava big-ava" id="mePreview">' + avatar(photo) + '</span><button class="small" id="dropPhoto">Remove photo</button></div>' +
     '<label>Profile photo<input id="mePhotoFile" type="file" accept="image/*"></label>' +
-    field('meName', 'Name', c.name) + field('mePhone', 'Phone number', c.phone, 'tel') + field('meEmail', 'Email', c.email, 'email') +
+    field('meName', 'Name', c.name) + field('mePhone', 'Phone number', c.phone, 'tel') + '<span class="muted">Email: ' + esc(c.email) + ' (used to log in)</span>' +
     '<button class="solid" id="saveMe">Save changes</button></div>';
 }
 function meNote(msg, ok) { const el = $('meMsg'); el.textContent = msg; el.className = ok ? 'strong' : 'err'; el.scrollIntoView({block: 'nearest'}); }
-function saveMe() {
-  const name = $('meName').value.trim(), phone = $('mePhone').value.trim(), email = $('meEmail').value.trim();
+async function saveMe() {
+  const name = $('meName').value.trim(), phone = $('mePhone').value.trim();
+  const rec = DB.accounts[S.customer.username] || {};
   if (!name) return meNote('Please enter your name.');
-  if (!/^[0-9+()\s-]{7,}$/.test(phone)) return meNote('Please enter a valid phone number.');
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return meNote('Please enter a valid email address.');
-  const acc = accounts(), key = S.customer.username;
-  if (!acc[key]) return meNote('This account was not found on this device.');
-  if (emailUsed(acc, email, key)) return meNote('Another account already uses that email.');
-  const changes = {name: name, phone: phone, email: email};
+  if (phone !== (rec.phone || '') && !/^[0-9+()\s-]{7,}$/.test(phone)) return meNote('Please enter a valid phone number.');
+  const changes = {name: name, phone: phone};
   if (S.mePhoto !== null) changes.photo = S.mePhoto;
-  Object.assign(acc[key], changes);
-  if (!saveAccounts(acc)) return meNote('Could not save. The photo may be too large, or saving is blocked.');
-  S.customer = {username: key, name: name, phone: phone, email: email};
-  try { localStorage.setItem('ww_customer', JSON.stringify(S.customer)); } catch (e) {}
+  meNote('Saving...', true);
+  try { await window.CLOUD.saveMe(changes); }
+  catch (e) { return meNote('Could not save. Check your internet and try again.'); }
+  Object.assign(DB.accounts[S.customer.username], changes);
+  Object.assign(S.customer, {name: name, phone: phone});
   S.draft = blankDraft(); S.editMe = false; S.meMsg = 'Profile updated.';
   renderAll();
 }
@@ -1011,8 +1012,7 @@ function copyText(text) {
 const isMine = (o) => o.username === S.customer.username;
 function renderAll() { const synced = syncSoldOut(PRODUCTS); if (synced !== PRODUCTS && !saveProducts(synced)) PRODUCTS = synced; renderNotices(); clampCart(); renderHeader(); renderGrid(); renderCart(); renderMini(); renderProduct(); renderMe(); }
 
-/* ----- admin (demo only: the passcode is visible in the page source) ----- */
-const ADMIN_PASS = 'admin123';
+/* ----- admin (a real account listed in the database "admins" collection) ----- */
 function miniTable(head, rows, empty) {
   if (!rows.length) return '<p class="muted">' + empty + '</p>';
   return '<div class="table-wrap"><table><thead><tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
@@ -1230,18 +1230,26 @@ function renderAdmin() {
   $('admin').hidden = !on;
   $('adminMe').hidden = !(on && S.admin);
   if (!on) { S.admin = false; S.edit = null; S.justCancelled = null; $('adminBody').innerHTML = ''; return; }
+  S.admin = !!(window.CLOUD && window.CLOUD.isAdmin);
+  $('adminMe').hidden = !S.admin;
   if (!S.admin) {
-    $('adminBody').innerHTML = '<label class="admin-form">Passcode<input id="adminPass" type="password"></label>' +
-      '<p class="err" id="adminErr" role="alert"></p><button class="solid" id="adminLogin" style="align-self:flex-start">Open</button>';
+    $('adminBody').innerHTML = '<label class="admin-form">Admin email<input id="adminEmail" type="email" autocomplete="username"></label><label class="admin-form">Password<input id="adminPass" type="password" autocomplete="current-password"></label>' +
+      '<p class="err" id="adminErr" role="alert">' + esc(S.loginErr || '') + '</p><button class="solid" id="adminLogin" style="align-self:flex-start">Open</button>';
     return;
   }
   const tabs = [['dashboard', 'Dashboard'], ['products', 'Products'], ['orders', 'Orders'], ['sales', 'Sales report']];
   const view = {dashboard: dashboardHtml, products: inventoryHtml, orders: ordersHtml, sales: salesHtml, profile: profileHtml}[S.tab];
-  $('adminBody').innerHTML = soldOutBanner() + '<div class="pills">' + tabs.map(([k, l]) => '<button class="pill ' + (S.tab === k ? 'on' : '') + '" data-tab="' + k + '">' + l + '</button>').join('') + '</div>' + view();
+  $('adminBody').innerHTML = soldOutBanner() + '<div class="pills">' + tabs.map(([k, l]) => '<button class="pill ' + (S.tab === k ? 'on' : '') + '" data-tab="' + k + '">' + l + '</button>').join('') + '</div>' + view() + '<button class="link" id="adminOut" style="align-self:flex-start">Log out admin</button>';
 }
-function openAdmin() {
-  if ($('adminPass').value !== ADMIN_PASS) { $('adminErr').textContent = 'Wrong passcode.'; return; }
-  S.admin = true; renderAdmin();
+async function openAdmin() {
+  if (!window.CLOUD) { $('adminErr').textContent = 'Cannot reach the online database. Check your internet and reload.'; return; }
+  const email = $('adminEmail').value.trim(), pass = $('adminPass').value;
+  if (!email || !pass) { $('adminErr').textContent = 'Enter the admin email and password.'; return; }
+  $('adminErr').textContent = 'Please wait...';
+  S.loginErr = '';
+  try { await window.CLOUD.adminLogIn(email, pass); }
+  catch (e) { S.loginErr = e.message === 'not-admin' ? 'That account is not an admin.' : authMessage(e); }
+  renderAdmin();
 }
 function setStatus(id, status) {
   const list = ordersList();
@@ -1263,7 +1271,18 @@ function setStatus(id, status) {
   renderAll(); renderAdmin();
 }
 window.addEventListener('hashchange', () => { renderAdmin(); if (location.hash === '#admin') window.scrollTo(0, 0); });
-window.addEventListener('storage', () => { PRODUCTS = loadProducts(); renderAll(); if (S.admin && S.edit === null) renderAdmin(); });
+// redraw when the database changes, but never while someone is typing
+let redrawLater = false;
+function refresh() {
+  const el = document.activeElement;
+  if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && el.id !== 'search' && el.type !== 'checkbox') { redrawLater = true; return; }
+  redrawLater = false;
+  if (S.editMe) { renderNotices(); renderHeader(); renderGrid(); } else renderAll();
+  if (location.hash === '#admin' && S.edit === null && !(S.admin && S.tab === 'profile')) renderAdmin();
+}
+document.addEventListener('focusout', () => { if (redrawLater) setTimeout(refresh, 200); });
+function cloudNote(msg) { $('cloudMsg').textContent = msg; $('cloudMsg').hidden = !msg; }
+setTimeout(() => { if (!window.CLOUD) cloudNote('Cannot reach the online database. Check your internet, or open the published website.'); }, 10000);
 $('category').addEventListener('change', (ev) => { S.cat = ev.target.value; renderGrid(); });
 document.addEventListener('change', async (ev) => { if (ev.target.id === 'pf_photo' && ev.target.files[0]) S.photo = await downscale(ev.target.files[0]); });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'adminPass') openAdmin(); });
@@ -1284,13 +1303,14 @@ function closeAuth() { $('auth').hidden = true; $('aErr').textContent = ''; }
 function setAuthMode(mode) {
 S.authMode = mode;
 $('signupOnly').hidden = mode !== 'signup';
-$('forgotOnly').hidden = mode !== 'forgot';
+$('forgotOnly').hidden = true;
+$('aPass').closest('label').hidden = mode === 'forgot';
 $('forgotLink').hidden = mode !== 'login';
 $('aOk').textContent = ''; $('aPass').value = ''; $('aPass2').value = ''; $('fPhone').value = '';
-$('authGo').textContent = mode === 'signup' ? 'Create account' : mode === 'forgot' ? 'Reset password' : 'Log in';
+$('authGo').textContent = mode === 'signup' ? 'Create account' : mode === 'forgot' ? 'Send reset link' : 'Log in';
 $('passLabel').textContent = mode === 'signup' ? 'Password (at least 8 characters, with letters, numbers and a symbol)' : mode === 'forgot' ? 'New password (at least 8 characters, with letters, numbers and a symbol)' : 'Password';
 $('aPass').autocomplete = mode !== 'login' ? 'new-password' : 'current-password';
-$('userLabel').firstChild.textContent = mode === 'signup' ? 'Username' : 'Username or email';
+$('userLabel').firstChild.textContent = mode === 'signup' ? 'Username' : 'Email';
 $('tabSignup').className = 'pill' + (mode === 'signup' ? ' on' : '');
 $('tabLogin').className = 'pill' + (mode === 'login' ? ' on' : '');
 $('aErr').textContent = '';
@@ -1300,64 +1320,56 @@ const newSalt = () => Array.from(crypto.getRandomValues(new Uint8Array(16))).map
 const digits = (v) => String(v || '').replace(/\D/g, '').replace(/^63/, '0');
 const emailUsed = (acc, email, except) => Object.keys(acc).some((k) => k !== except && (acc[k].email || '').toLowerCase() === email.toLowerCase());
 async function resetPassword() {
-  const user = $('aUser').value.trim().toLowerCase(), pass = $('aPass').value, phone = digits($('fPhone').value);
-  const fail = (m) => { $('aOk').textContent = ''; $('aErr').textContent = m; };
-  if (!user || !phone) return fail('Enter your username or email and your phone number.');
-  if (!strongPassword(pass)) return fail('New password must be at least 8 characters and include a letter, a number and a symbol.');
-  if (pass !== $('aPass2').value) return fail('The two passwords do not match.');
-  try {
-    const acc = accounts();
-    const key = Object.keys(acc).find((k) => (k === user || (acc[k].email || '').toLowerCase() === user) && digits(acc[k].phone) === phone);
-    if (!key) return fail('Those details do not match an account on this device.');
-    const salt = newSalt();
-    Object.assign(acc[key], {salt: salt, hash: await hashPw(salt, pass)});
-    if (!saveAccounts(acc)) return fail('Could not save your new password in this browser.');
-    setAuthMode('login'); $('aUser').value = key; $('aOk').textContent = 'Password changed. Log in with your new password.';
-  } catch (e) { fail('Something went wrong. Please try again.'); }
+  const email = $('aUser').value.trim();
+  $('aOk').textContent = ''; $('aErr').textContent = '';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('aErr').textContent = 'Enter the email of your account.'; return; }
+  try { await window.CLOUD.reset(email); $('aOk').textContent = 'If that email has an account, a reset link was sent. Check your inbox and spam folder.'; }
+  catch (e) { $('aErr').textContent = authMessage(e); }
 }
+function authMessage(e) {
+  const c = (e && (e.code || e.message)) || '';
+  if (c.includes('email-already-in-use')) return 'That email already has an account. Log in, or use Forgot password.';
+  if (c.includes('username-taken')) return 'That username is taken. Try another.';
+  if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'Wrong email or password.';
+  if (c.includes('too-many-requests')) return 'Too many tries. Please wait a while.';
+  if (c.includes('network')) return 'No internet connection.';
+  if (c.includes('unauthorized-domain')) return 'This web address is not allowed yet. Add it in Firebase Authentication settings.';
+  return 'Something went wrong. Please try again. ' + (e && e.code ? '(' + e.code + ')' : '');
+}
+let sending = false;
 async function submitAuth() {
 const mode = S.authMode;
+if (!window.CLOUD) { $('aErr').textContent = 'Cannot reach the online database. Check your internet and reload.'; return; }
+if (sending) return;
 if (mode === 'forgot') return resetPassword();
 const user = $('aUser').value.trim().toLowerCase();
 const pass = $('aPass').value;
-const name = $('aName').value.trim(), phone = $('aPhone').value.trim(), email = $('aEmail').value.trim();
+const name = $('aName').value.trim(), phone = $('aPhone').value.trim(), email = mode === 'signup' ? $('aEmail').value.trim() : user;
 let err = '';
-if (mode === 'signup' && !/^[a-z0-9_.@+-]{3,60}$/.test(user)) err = 'Username must be 3 to 60 characters: letters, numbers, or . _ - @ +. An email address is fine.';
+if (mode === 'signup' && !/^[a-z0-9_.-]{3,30}$/.test(user)) err = 'Username must be 3 to 30 characters: letters, numbers, or . _ -';
+else if (mode === 'login' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) err = 'Please enter your email.';
 else if (mode === 'login' && !pass) err = 'Please enter your password.';
 else if (mode === 'signup' && !strongPassword(pass)) err = 'Password must be at least 8 characters and include a letter, a number and a symbol (like ! @ # $ %).';
 else if (mode === 'signup' && !name) err = 'Please enter your name.';
 else if (mode === 'signup' && !/^[0-9+()\s-]{7,}$/.test(phone)) err = 'Please enter a valid phone number.';
 else if (mode === 'signup' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) err = 'Please enter a valid email address.';
 if (err) { $('aErr').textContent = err; return; }
+sending = true; $('aErr').textContent = ''; $('aOk').textContent = 'Please wait...';
 try {
-  const acc = accounts();
-  let rec, key = user;
-  if (mode === 'signup') {
-    if (acc[user]) { $('aErr').textContent = 'That username is taken. Try another, or log in.'; return; }
-    if (emailUsed(acc, email, user)) { $('aErr').textContent = 'That email already has an account. Log in, or use Forgot password.'; return; }
-    const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).map((b) => b.toString(16).padStart(2, '0')).join('');
-    rec = {salt: salt, hash: await hashPw(salt, pass), name: name, phone: phone, email: email};
-    acc[user] = rec;
-    if (!saveAccounts(acc)) { $('aErr').textContent = 'Could not save your account in this browser.'; return; }
-  } else {
-    // accept the username or the email used at sign-up
-    key = acc[user] ? user : (Object.keys(acc).find((k) => (acc[k].email || '').toLowerCase() === user) || user);
-    rec = acc[key];
-    if (!rec || (await hashPw(rec.salt, pass)) !== rec.hash) { $('aErr').textContent = 'Wrong username/email or password.'; return; }
-  }
-  S.customer = {username: key, name: rec.name, phone: rec.phone, email: rec.email};
-  localStorage.setItem('ww_customer', JSON.stringify(S.customer));
+  if (mode === 'signup') await window.CLOUD.signUp({username: user, name: name, phone: phone, email: email}, pass);
+  else await window.CLOUD.logIn(email, pass);
   if (S.pending) { S.cart[S.pending] = (S.cart[S.pending] || 0) + 1; saveCart(); S.pending = null; }
-  $('aPass').value = ''; $('aUser').value = '';
+  $('aPass').value = ''; $('aUser').value = ''; $('aOk').textContent = '';
   closeAuth();
   renderAll();
 } catch (e) {
-  $('aErr').textContent = 'Something went wrong. Please try again.';
-}
+  $('aOk').textContent = ''; $('aErr').textContent = authMessage(e);
+} finally { sending = false; }
 }
 function logout() {
 showPay(false);
-try { localStorage.removeItem('ww_customer'); } catch (e) {}
+if (window.CLOUD) window.CLOUD.logOut();
+DB.orders = []; DB.accounts = {}; S.me = false;
 S.customer = null; S.skip = {}; S.voucher = ''; S.cart = {}; saveCart(); S.draft = blankDraft(); S.reviewing = false; S.pay = 'gcash'; S.mode = 'pickup'; S.pending = null; S.copied = false; S.checkErr = ''; S.lastOrderId = null;
 renderAll();
 }
@@ -1434,6 +1446,7 @@ switch (b.id) {
   case 'closeReport': $('rview').hidden = true; break;
   case 'repStock': stockReport(); break;
   case 'adminLogin': openAdmin(); break;
+  case 'adminOut': window.CLOUD.logOut(); break;
   case 'openLogin': case 'openLogin2': openAuth('login'); break;
   case 'openSignup': case 'openSignup2': openAuth('signup'); break;
   case 'logout': case 'logout2': logout(); break;
@@ -1475,6 +1488,127 @@ document.addEventListener('change', async (ev) => {
 
 renderAll();
 renderAdmin();
+</script>
+<script type="module">
+// ----- online database (Firebase) -----
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, deleteUser} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getFirestore, collection, doc, getDoc, setDoc, updateDoc, onSnapshot, query, where, writeBatch, runTransaction} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+const app = initializeApp({
+  apiKey: 'AIzaSyCD_3S9xg1fIea525ilqpnvWUF_KHFSKz0',
+  authDomain: 'hci-c34eb.firebaseapp.com',
+  projectId: 'hci-c34eb',
+  storageBucket: 'hci-c34eb.firebasestorage.app',
+  messagingSenderId: '45063350884',
+  appId: '1:45063350884:web:3d4d292a4d2c9d3a530d71'
+});
+const auth = getAuth(app), db = getFirestore(app);
+const clean = (v) => JSON.parse(JSON.stringify(v));
+const failed = (e) => { console.error(e); cloudNote(e && e.code === 'permission-denied' ? 'The database refused this action. Check that the security rules were published.' : 'Could not sync with the online database. Check your internet.'); };
+let mine = [], productsReady = false, seeding = false;
+const stopMine = () => { mine.forEach((f) => f()); mine = []; };
+const seedOrder = DEFAULT_PRODUCTS.map((p) => p.id);
+const rank = (p) => { const i = seedOrder.indexOf(p.id); return i < 0 ? seedOrder.length : i; };
+
+async function seedProducts() {
+  if (seeding) return;
+  seeding = true;
+  const b = writeBatch(db);
+  loadProducts().forEach((p) => b.set(doc(db, 'products', p.id), clean(Object.assign({archived: false, soldOut: false, seenOut: false}, p))));
+  try { await b.commit(); } catch (e) { failed(e); }
+  seeding = false;
+}
+let productsEmpty = false;
+onSnapshot(collection(db, 'products'), (snap) => {
+  productsEmpty = snap.empty && !snap.metadata.fromCache;
+  if (!snap.empty) { productsReady = true; PRODUCTS = snap.docs.map((d) => d.data()).sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id)); refresh(); }
+  else if (productsEmpty && CLOUD.isAdmin) seedProducts();
+}, failed);
+onSnapshot(collection(db, 'reviews'), (snap) => { REVIEWS = snap.docs.map((d) => d.data()).sort((a, b) => a.date.localeCompare(b.date)); refresh(); }, failed);
+
+const watchOrders = (q) => onSnapshot(q, (snap) => { DB.orders = snap.docs.map((d) => d.data()).sort((a, b) => b.date.localeCompare(a.date)); refresh(); }, failed);
+let session = 0;
+onAuthStateChanged(auth, async (user) => {
+  const now = ++session;
+  stopMine(); CLOUD.isAdmin = false; DB.orders = []; DB.accounts = {};
+  if (!user) { S.customer = null; S.me = false; refresh(); renderAdmin(); return; }
+  let admin = false;
+  try { admin = (await getDoc(doc(db, 'admins', user.uid))).exists(); } catch (e) { failed(e); }
+  if (now !== session) return;
+  if (admin) {
+    CLOUD.isAdmin = true; S.customer = null;
+    if (productsEmpty) seedProducts();
+    mine.push(watchOrders(collection(db, 'orders')));
+    mine.push(onSnapshot(collection(db, 'users'), (snap) => { DB.accounts = {}; snap.docs.forEach((d) => { DB.accounts[d.data().username] = d.data(); }); refresh(); }, failed));
+    refresh(); renderAdmin(); return;
+  }
+  mine.push(onSnapshot(doc(db, 'users', user.uid), (d) => {
+    if (!d.exists()) return;
+    const u = d.data(), first = !S.customer;
+    DB.accounts = {[u.username]: u};
+    S.customer = {username: u.username, name: u.name, phone: u.phone, email: u.email};
+    if (first) S.draft = blankDraft();
+    refresh();
+  }, failed));
+  mine.push(watchOrders(query(collection(db, 'orders'), where('uid', '==', user.uid))));
+});
+
+const CLOUD = {
+  isAdmin: false,
+  async signUp(info, pass) {
+    const cred = await createUserWithEmailAndPassword(auth, info.email, pass);
+    const uid = cred.user.uid, b = writeBatch(db);
+    b.set(doc(db, 'usernames', info.username), {uid: uid});
+    b.set(doc(db, 'users', uid), Object.assign({uid: uid, photo: ''}, info));
+    try { await b.commit(); }
+    catch (e) { await deleteUser(cred.user).catch(() => {}); throw e.code === 'permission-denied' ? new Error('username-taken') : e; }
+  },
+  async logIn(email, pass) {
+    const cred = await signInWithEmailAndPassword(auth, email, pass);
+    if ((await getDoc(doc(db, 'admins', cred.user.uid))).exists()) { location.hash = '#admin'; }
+  },
+  async adminLogIn(email, pass) {
+    const cred = await signInWithEmailAndPassword(auth, email, pass);
+    if (!(await getDoc(doc(db, 'admins', cred.user.uid))).exists()) { await signOut(auth); throw new Error('not-admin'); }
+    CLOUD.isAdmin = true;
+  },
+  logOut: () => signOut(auth).catch(failed),
+  reset: (email) => sendPasswordResetEmail(auth, email),
+  saveMe: (changes) => updateDoc(doc(db, 'users', auth.currentUser.uid), changes),
+  saveReview: (r) => setDoc(doc(db, 'reviews', r.product + '_' + auth.currentUser.uid), Object.assign({uid: auth.currentUser.uid}, r)),
+  async placeOrder(order) {
+    if (!productsReady) throw new Error('setup');
+    const data = clean(Object.assign({uid: auth.currentUser.uid, seen: true}, order));
+    await runTransaction(db, async (t) => {
+      const refs = data.items.map((i) => doc(db, 'products', i.id));
+      const found = [];
+      for (const r of refs) found.push(await t.get(r));
+      found.forEach((d, n) => {
+        const p = d.data(), left = p ? p.stock - data.items[n].qty : -1;
+        if (!p || p.archived || left < 0) throw new Error('stock');
+        t.update(refs[n], left === 0 ? {stock: 0, archived: true, soldOut: true, seenOut: false} : {stock: left});
+      });
+      t.set(doc(db, 'orders', data.id), data);
+    });
+  },
+  writeOrders(before, after) {
+    after.forEach((o) => {
+      const old = before.find((x) => x.id === o.id);
+      if (!old) return;
+      const changes = {};
+      Object.keys(o).forEach((k) => { if (JSON.stringify(o[k]) !== JSON.stringify(old[k])) changes[k] = o[k]; });
+      if (Object.keys(changes).length) updateDoc(doc(db, 'orders', o.id), changes).catch(failed);
+    });
+  },
+  writeProducts(before, after) {
+    if (!CLOUD.isAdmin || !productsReady) return;
+    after.forEach((p) => {
+      if (JSON.stringify(p) !== JSON.stringify(before.find((x) => x.id === p.id))) setDoc(doc(db, 'products', p.id), clean(p)).catch(failed);
+    });
+  }
+};
+window.CLOUD = CLOUD;
+cloudNote('');
 </script>
 </body>
 </html>
