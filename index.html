@@ -26,7 +26,7 @@ input,select{font:inherit;padding:12px 16px;border-radius:14px;border:1.5px soli
 label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
 :focus-visible{outline:3px solid var(--green);outline-offset:2px}
 
-/* header */
+
 header.top{background:var(--green);color:var(--white)}
 header.top .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding-block:14px}
 .brand{font-weight:700;font-size:20px}
@@ -37,7 +37,7 @@ nav.links a:hover{text-decoration:underline}
 .acct button{background:var(--white);color:var(--green);border-color:var(--white);min-height:40px;padding:8px 16px}
 .acct button.ghost{background:transparent;color:var(--white);border-color:var(--white)}
 
-/* hero */
+
 .hero{background:var(--yellow)}
 .hero .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:32px}
 .hero .txt{flex:1 1 420px;display:flex;flex-direction:column;gap:18px;min-width:0}
@@ -47,13 +47,13 @@ nav.links a:hover{text-decoration:underline}
 .hero .art img{width:100%;max-width:380px}
 .search{max-width:520px;border-radius:999px;padding:14px 22px;border-color:var(--green)}
 
-/* info strip */
+
 .strip{background:var(--green);color:var(--white)}
 .strip .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px}
 .strip b{display:block;font-size:19px}
 .strip span{font-size:13px;color:#CFE3C8}
 
-/* quote + about */
+
 .quote .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:28px}
 .quote img{width:100%;max-width:260px;border-radius:24px}
 .quote p{flex:1 1 300px;max-width:520px;font:italic 600 26px/1.45 Georgia,serif;color:var(--ink)}
@@ -67,7 +67,7 @@ nav.links a:hover{text-decoration:underline}
 .about .card{background:var(--green);color:var(--white);border-radius:22px;padding:24px 18px;display:flex;flex-direction:column;justify-content:center;gap:16px;text-align:center}
 .about .card small{color:#CFE3C8}
 
-/* products */
+
 .bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 .pills{display:flex;flex-wrap:wrap;gap:8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:20px}
@@ -202,7 +202,7 @@ header.top{position:relative}
 #aOk:empty{display:none}
 #mebody #meMsg:empty{display:none}
 
-/* cart */
+
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
 .panel{background:var(--cream);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .panel.plain{background:var(--white);border:1.5px solid var(--line)}
@@ -233,13 +233,13 @@ tfoot th{font-size:15px;color:var(--green);background:var(--white)}
 pre{white-space:pre-wrap;word-break:break-word;background:var(--white);border-radius:16px;padding:14px;margin:0;font:inherit;font-size:14px}
 .muted{color:var(--muted);font-size:14px}
 
-/* how to order */
+
 section[id]{scroll-margin-top:12px}
 .info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
 .box-i{background:var(--white);border:1px solid var(--line);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .box-i h3{color:var(--green);font-size:18px}
 
-/* admin (open with #admin) */
+
 body.admin-on > section:not(#admin), body.admin-on > footer, body.admin-on nav.links, body.admin-on .acct{display:none}
 .admin-form{max-width:360px}
 
@@ -258,7 +258,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #notices{display:block}
 body.admin-on #notices{display:none}
 
-/* offer */
+
 .offer{padding:8px 16px 40px}
 .offer .box{max-width:1180px;margin:0 auto;background:var(--green);color:var(--white);border-radius:26px;display:flex;flex-wrap:wrap;align-items:center;gap:24px;padding:24px 28px}
 .offer .box img{width:100%;max-width:240px;border-radius:18px;object-fit:cover;max-height:300px}
@@ -266,7 +266,7 @@ body.admin-on #notices{display:none}
 .offer .txt em{font-family:Georgia,serif;color:var(--yellow);font-size:30px}
 .offer .txt b{font-size:28px;line-height:1.2}
 
-/* modal */
+
 .overlay{position:fixed;inset:0;background:rgba(20,40,25,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
 .overlay[hidden]{display:none}
 #signupOnly.signup-fields{display:flex;flex-direction:column;gap:14px}
@@ -394,22 +394,22 @@ footer b{color:var(--white)}
 </div>
 </footer>
 
-<!-- product pop-up -->
+
 <div class="overlay" id="pview" hidden>
 <div class="modal" role="dialog" aria-modal="true" aria-label="Product details" id="pbody"></div>
 </div>
 
-<!-- cart pop-up -->
+
 <div class="overlay" id="cview" hidden>
 <div class="modal" role="dialog" aria-modal="true" aria-label="Shopping cart" id="miniLines"></div>
 </div>
 
-<!-- account screen -->
+
 <div class="overlay" id="meview" hidden>
 <div class="modal" role="dialog" aria-modal="true" aria-label="My account" id="mebody"></div>
 </div>
 
-<!-- payment pop-up -->
+
 <div class="overlay" id="payview" hidden>
 <div class="modal" role="dialog" aria-modal="true" aria-label="Payment details" id="paybox">
 <button class="small" id="closePay" style="align-self:flex-end">Close</button>
@@ -417,22 +417,22 @@ footer b{color:var(--white)}
 </div>
 </div>
 
-<!-- report pop-up -->
+
 <div class="overlay" id="rview" hidden>
 <div class="modal" role="dialog" aria-modal="true" aria-label="Report" id="rbody"></div>
 </div>
 
-<!-- my orders pop-up -->
+
 <div class="overlay" id="ordview" hidden>
 <div class="modal" role="dialog" aria-modal="true" aria-label="My orders" id="ordbody"></div>
 </div>
 
-<!-- notifications -->
+
 <div class="overlay" id="noteview" hidden>
 <div class="modal" role="dialog" aria-modal="true" aria-label="Notifications" id="notebody"></div>
 </div>
 
-<!-- login / sign-up pop-up -->
+
 <div class="overlay" id="auth" hidden>
 <div class="modal" role="dialog" aria-modal="true" aria-label="Account">
 <div class="tabs">
@@ -473,15 +473,14 @@ const DEFAULT_PRODUCTS = [
 {id:'royalcanin-cats', name:'Royal Canin (cats)', pet:'cats', price:380, note:'Specialized food for different cat breeds and life stages.', img:'images/royalcanin-cat.jpg'},
 {id:'sheba', name:'Sheba', pet:'cats', price:300, note:'Premium wet cat food.', img:'images/sheba.jpg'}
 ];
-// starting stock and low-stock level are sample values; change them in Shop admin > Inventory
-// data lives in the online database; these are shown until it loads
+
 const DB = {accounts: {}, orders: [], reviews: []};
 const copy = (v) => JSON.parse(JSON.stringify(v));
 function loadProducts() {
   return DEFAULT_PRODUCTS.map((p) => Object.assign({category: 'Food', stock: 20, low: 5}, p));
 }
 let PRODUCTS = loadProducts();
-// sold out products are archived automatically, and return once restocked
+
 function syncSoldOut(list) {
   let changed = false;
   const out = list.map((p) => {
@@ -495,7 +494,7 @@ function saveProducts(list) {
   list = syncSoldOut(list);
   const before = PRODUCTS;
   PRODUCTS = list;
-  if (window.CLOUD) window.CLOUD.writeProducts(before, list); // only the admin writes to the database
+  if (window.CLOUD) window.CLOUD.writeProducts(before, list); 
   return true;
 }
 const stockOf = (id) => { const p = PRODUCTS.find((x) => x.id === id); return p && !p.archived ? p.stock : 0; };
@@ -505,13 +504,13 @@ const stockState = (p) => p.stock <= 0 ? 'out' : p.stock <= p.low ? 'low' : 'ok'
 const STOCK_NAME = {ok: 'In stock', low: 'Low stock', out: 'Out of stock'};
 const PET_NAME = {dogs: 'Dog', cats: 'Cat', both: 'Dog & Cat'};
 const CATEGORIES = ['Food', 'Treats', 'Toys', 'Accessories', 'Grooming', 'Health'];
-// keep the cart within the stock that is left
+
 function clampCart() {
   Object.keys(S.cart).forEach((id) => { const n = Math.min(S.cart[id], stockOf(id)); if (n > 0) S.cart[id] = n; else delete S.cart[id]; });
   saveCart();
 }
 const SHOP_PHONE = '0956 694 9339';
-const GCASH_NUMBER = '0956 694 9339'; // change this if your GCash number is different
+const GCASH_NUMBER = '0956 694 9339'; 
 
 const STAGES = [['received','Received'],['confirmed','Confirmed'],['ready','Ready'],['completed','Completed']];
 const STAGE_TEXT = {
@@ -527,7 +526,7 @@ return '<div class="steps">' + STAGES.map((x, i) => '<span class="step ' + (i <=
 '<p class="muted">' + esc(STAGE_TEXT[status] || STAGE_TEXT.received) + '</p>';
 }
 const S = {editMe:false, mePhoto:null, meMsg:'', me:false, meTab:null, doneSeen:{}, skip:{}, voucher:'', vOpen:false, vMsg:'', cartEdit:false, reviewing:false, lastOrderId:null, pay:'gcash', draft:{name:'', phone:'', address:'', notes:'', payRef:'', proof:'', proofName:''}, cart:{}, customer:null, pending:null, filter:'all', cat:'all', q:'', tab:'dashboard', prodView:'active', stockView:'all', edit:null, photo:'', mode:'pickup', copied:false, checkErr:'', authMode:'signup'};
-S.customer = null; // set after the online database confirms the login
+S.customer = null; 
 try { S.cart = JSON.parse(localStorage.getItem('ww_cart') || '{}'); } catch (e) { S.cart = {}; }
 
 const $ = (id) => document.getElementById(id);
@@ -537,9 +536,9 @@ const cartCount = () => Object.keys(S.cart).reduce((n, k) => n + S.cart[k], 0);
 const saveCart = () => { try { localStorage.setItem('ww_cart', JSON.stringify(S.cart)); } catch (e) {} };
 const product = (id) => PRODUCTS.find((p) => p.id === id);
 
-/* ----- accounts (from the online database) ----- */
+
 function accounts() { return copy(DB.accounts); }
-/* ----- render ----- */
+
 function renderHeader() {
 $('cartCount').textContent = cartCount();
 $('acct').innerHTML = S.customer
@@ -554,7 +553,7 @@ function cartButton(p) {
   const label = p.stock <= 0 ? 'Sold out' : full ? 'All stock in cart' : 'Add to cart';
   return '<button class="solid cartbtn" data-add="' + p.id + '" aria-label="' + esc(label + ': ' + p.name) + '" title="' + label + '"' + (full ? ' disabled' : '') + '>' + CART_ICON + '</button>';
 }
-// product reviews: one per customer per product
+
 let REVIEWS = [];
 const reviewsFor = (id) => REVIEWS.filter((r) => r.product === id);
 const starText = (n) => '<span class="stars" aria-label="' + n + ' out of 5 stars">' + '★'.repeat(n) + '<span>' + '★'.repeat(5 - n) + '</span></span>';
@@ -633,7 +632,6 @@ $('grid').innerHTML = list.length ? list.map((p) => {
 }
 function renderCart() { renderCheckout(); }
 function showPay(on) { $('payview').hidden = !on; if (on) { renderCheckout(); $('closePay').focus(); } }
-/* ----- order helpers ----- */
 function saveOrders(list) {
   const before = DB.orders;
   DB.orders = copy(list);
@@ -647,7 +645,7 @@ function payLabel(o) { return o.payment === 'cod' ? cashName(o.mode) : o.payment
 function blankDraft() {
   return {name: S.customer ? S.customer.name : '', phone: S.customer ? S.customer.phone : '', address: '', notes: '', payRef: '', proof: '', proofName: ''};
 }
-// sample vouchers: change the codes, amounts and minimum spend here
+
 const VOUCHERS = {
   WAG10: {text: '10% off', min: 0, off: (sub) => Math.round(sub * 10) / 100},
   PET50: {text: '₱50 off, minimum spend ₱500', min: 500, off: () => 50}
@@ -947,7 +945,7 @@ function renderOrders() {
 const rateButtons = (o) => o.status !== 'completed' ? '' : '<div class="pills">' + o.items.filter((i) => product(i.id) && !product(i.id).archived).map((i) => '<button class="small" data-rate="' + i.id + '">★ Rate ' + esc(i.name) + '</button>').join('') + '</div>';
 function openOrders(tab) {
   S.meTab = tab;
-  // viewed: clear the number on that status
+  
   const all = ordersList();
   all.filter((o) => isMine(o) && (tab === 'all' || o.status === tab)).forEach((o) => { o.viewed = o.status; o.seen = true; S.doneSeen[o.id + o.status] = true; });
   saveOrders(all);
@@ -973,7 +971,7 @@ function renderNotices() {
 const NOTE_TEXT = {received: 'has been received.', confirmed: 'has been confirmed.', ready: 'is ready.', completed: 'has been completed. Thank you!', cancelled: 'has been cancelled.'};
 const noteMessage = (o) => 'Your order #' + o.id + ' ' + (o.status === 'ready' ? (o.mode === 'delivery' ? 'is ready and on its way.' : 'is ready for pickup.') : NOTE_TEXT[o.status] || 'was updated.') +
   (o.status === 'cancelled' && o.reason ? ' Reason: ' + o.reason : '');
-function openBell() { // shows the messages only
+function openBell() { 
   const mine = ordersList().filter(isMine), fresh = mine.filter((o) => o.seen === false).map((o) => o.id);
   mine.sort((a, b) => fresh.includes(b.id) - fresh.includes(a.id));
   $('notebody').innerHTML = '<div class="nhead"><b>Notifications</b><button class="small" id="closeNotes">Close</button></div>' +
@@ -990,7 +988,7 @@ function markSeen(id) {
   try { saveOrders(list); } catch (e) {}
   renderNotices();
 }
-// opens the device's own text or email app with the message filled in; the admin still presses Send
+
 function notifyLinks(o) {
   const msg = 'Wag & Whisker: ' + noticeText(o);
   return '<p class="sub">Notify customer</p><div class="pills">' +
@@ -1012,7 +1010,7 @@ function copyText(text) {
 const isMine = (o) => o.username === S.customer.username;
 function renderAll() { const synced = syncSoldOut(PRODUCTS); if (synced !== PRODUCTS && !saveProducts(synced)) PRODUCTS = synced; renderNotices(); clampCart(); renderHeader(); renderGrid(); renderCart(); renderMini(); renderProduct(); renderMe(); }
 
-/* ----- admin (a real account listed in the database "admins" collection) ----- */
+
 function miniTable(head, rows, empty) {
   if (!rows.length) return '<p class="muted">' + empty + '</p>';
   return '<div class="table-wrap"><table><thead><tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
@@ -1094,10 +1092,10 @@ function submitProduct() {
 function toggleArchive(id) {
   const p = product(id);
   if (p && p.archived && p.stock <= 0) { S.tab = 'products'; S.edit = id; S.photo = ''; renderAdmin(); $('pfErr').textContent = 'Sold out. Add stock and save to return it to the shop.'; return; }
-  if (!p) return; // no confirm box: some previews block it, and Unarchive undoes this
+  if (!p) return; 
   const list = PRODUCTS.map((x) => x.id === id ? Object.assign({}, x, {archived: !x.archived}) : x);
   const saved = saveProducts(list);
-  if (!saved) PRODUCTS = list; // still works until the page is closed
+  if (!saved) PRODUCTS = list;
   S.saveWarn = saved ? '' : 'Changed for now only: this browser or preview is blocking saving. Open the file in Chrome to keep changes.';
   renderAll(); renderAdmin();
 }
@@ -1156,14 +1154,14 @@ function salesHtml() {
       [esc(r.name) + '<span class="meter"><span style="width:' + (100 * r.qty / max) + '%"></span></span>', r.qty, peso(r.amount)]), 'No products yet.') +
     '<p class="sub">Sales by day</p>' + miniTable(['Date', 'Orders', 'Sales'], Object.keys(d.byDay).map((k) => [esc(k), d.byDay[k].orders, peso(d.byDay[k].amount)]), 'No completed orders yet.');
 }
-// reports download as a formatted page: opens in any browser, and Print can save it as PDF
+
 function reportTable(title, head, rows, foot) {
   const tr = (r, tag) => '<tr>' + r.map((c) => '<' + tag + '>' + esc(String(c)) + '</' + tag + '>').join('') + '</tr>';
   return '<h2>' + title + '</h2><table><thead>' + tr(head, 'th') + '</thead><tbody>' +
     (rows.length ? rows.map((r) => tr(r, 'td')).join('') : '<tr><td colspan="' + head.length + '">No records yet.</td></tr>') +
     '</tbody>' + (foot && rows.length ? '<tfoot>' + tr(foot, 'th') + '</tfoot>' : '') + '</table>';
 }
-// shows the tables on screen first, because some previews block downloads
+
 let report = null;
 function downloadReport(file, title, body) {
   report = {file: file, title: title, body: body};
@@ -1263,15 +1261,15 @@ function setStatus(id, status) {
     o.reason = reason.trim();
   }
   o.status = status;
-  o.seen = false; // shows a notice to the customer until they dismiss it
+  o.seen = false;
   try { saveOrders(list); } catch (e) { return; }
   if (status === 'cancelled') S.justCancelled = id;
-  // cancelled orders return their items to stock
+
   if (status === 'cancelled' && o.stocked) moveStock(o.items, 1);
   renderAll(); renderAdmin();
 }
 window.addEventListener('hashchange', () => { renderAdmin(); if (location.hash === '#admin') window.scrollTo(0, 0); });
-// redraw when the database changes, but never while someone is typing
+
 let redrawLater = false;
 function refresh() {
   const el = document.activeElement;
@@ -1292,7 +1290,7 @@ document.addEventListener('change', async (ev) => {
   catch (e) { meNote('That photo could not be read.'); }
 });
 
-/* ----- actions ----- */
+
 function openAuth(mode) {
 S.authMode = mode;
 $('auth').hidden = false;
