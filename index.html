@@ -202,18 +202,6 @@ header.top{position:relative}
 #aOk:empty{display:none}
 #mebody #meMsg:empty{display:none}
 
-#promo{background:var(--yellow);color:var(--ink);text-align:center;font-weight:700;padding:10px 16px;white-space:pre-line;overflow-wrap:anywhere}
-#promo[hidden],body.admin-on #promo,body.admin-on #chatBtn{display:none}
-#chatBtn{position:fixed;right:14px;bottom:14px;z-index:15;background:var(--green);color:#fff;font-weight:700;text-decoration:none;padding:13px 18px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
-#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:200;width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600}
-#toast[hidden]{display:none}
-#askview{z-index:150}
-#askbox{max-width:380px;height:auto}
-#askbox [hidden]{display:none}
-button.danger{background:var(--red);border-color:var(--red);color:#fff}
-textarea.set{width:100%;font:inherit;padding:10px;border:1px solid #999;border-radius:12px}
-
-body:not(.admin-on) footer{padding-bottom:90px}
 /* cart */
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
 .panel{background:var(--cream);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -295,7 +283,6 @@ footer b{color:var(--white)}
 <body>
 
 <div id="cloudMsg" class="err" role="alert" hidden style="padding:8px 16px;background:#fff"></div>
-<div id="promo" role="status" hidden></div>
 <header class="top">
 <div class="wrap">
 <p class="brand">Wag &amp; Whisker</p>
@@ -470,17 +457,6 @@ footer b{color:var(--white)}
 <p class="strong" id="aOk" role="status"></p>
 <p class="err" id="aErr" role="alert"></p>
 <button class="solid" id="authGo" type="button">Create account</button>
-</div>
-</div>
-
-<!-- chat button, toast and confirmation box -->
-<a id="chatBtn" href="#" target="_blank" rel="noopener" aria-label="Chat with the shop">💬 Chat</a>
-<div id="toast" role="status" hidden></div>
-<div class="overlay" id="askview" hidden>
-<div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="askTitle" id="askbox">
-<h3 id="askTitle"></h3><p id="askText"></p>
-<label id="askLabel" hidden>Reason the customer will see<input id="askInput" maxlength="200"></label>
-<div class="pills" style="justify-content:flex-end"><button id="askNo"></button><button id="askYes" class="solid danger"></button></div>
 </div>
 </div>
 
@@ -723,66 +699,26 @@ function itemsFromCart() {
     return {id: id, name: p ? p.name : id, qty: S.cart[id], price: p && p.price != null ? p.price : null};
   });
 }
-// shop settings come from the database; the admin edits them under Settings
-let SETTINGS = {announce: false, announcement: '', messenger: ''};
-const DELIVERY_FEE = 20; // added automatically to every delivery order
-const deliveryFee = () => S.mode === 'delivery' ? DELIVERY_FEE : 0;
-function finalTotal() { const sub = totalsOf(itemsFromCart()).total; return sub - discountOf(sub) + deliveryFee(); }
-function renderExtras() {
-  const show = SETTINGS.announce && SETTINGS.announcement;
-  $('promo').hidden = !show;
-  $('promo').textContent = show ? '📢 ' + SETTINGS.announcement : '';
-  const chat = $('chatBtn');
-  chat.href = SETTINGS.messenger ? 'https://m.me/' + encodeURIComponent(SETTINGS.messenger) : 'sms:' + SHOP_PHONE.replace(/\s/g, '');
-  if (SETTINGS.messenger) chat.target = '_blank'; else chat.removeAttribute('target');
-}
-let toastTimer;
-function toast(msg) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 5000); }
-let answer = null;
-function ask(title, text, yes, no, withInput) {
-  if (answer) answer(null);
-  $('askTitle').textContent = title; $('askText').textContent = text; $('askYes').textContent = yes; $('askNo').textContent = no;
-  $('askLabel').hidden = !withInput; $('askInput').value = ''; $('askview').hidden = false; $('askNo').focus();
-  return new Promise((done) => { answer = (ok) => { answer = null; $('askview').hidden = true; done(ok ? {text: $('askInput').value.trim()} : null); }; });
-}
-async function removeFromCart(id) {
-  const p = product(id);
-  if (!await ask('Remove item?', 'Remove ' + (p ? p.name : 'this item') + ' from your cart?', 'Yes, remove', 'Keep it')) return;
-  delete S.cart[id]; saveCart(); renderAll();
-}
-function orderAgain(id) {
-  const o = ordersList().find((x) => x.id === id);
-  if (!o || !S.customer) return;
-  const missing = [];
-  let added = 0;
-  o.items.forEach((i) => {
-    const n = Math.max(0, Math.min(i.qty, stockOf(i.id) - (S.cart[i.id] || 0)));
-    if (n) { S.cart[i.id] = (S.cart[i.id] || 0) + n; delete S.skip[i.id]; added += n; }
-    if (n < i.qty) missing.push(i.name);
-  });
-  saveCart(); S.lastOrderId = null;
-  if (added) { showMe(false); renderAll(); showCart(true); }
-  toast((added ? added + ' item(s) added to your cart.' : 'Nothing was added.') + (missing.length ? ' Not enough stock: ' + missing.join(', ') : ''));
-}
-function discountRow(items, total, fee) { return Math.round((totalsOf(items).total + (fee || 0) - total) * 100) / 100; }
+function finalTotal() { const sub = totalsOf(itemsFromCart()).total; return sub - discountOf(sub); }
+function discountRow(items, total) { return Math.round((totalsOf(items).total - total) * 100) / 100; }
 function totalsOf(items) {
   return {
     total: items.reduce((n, i) => n + (i.price != null ? i.price * i.qty : 0), 0),
     unpriced: items.some((i) => i.price == null)
   };
 }
-function orderTable(items, total, unpriced, fee) {
+function orderTable(items, total, unpriced) {
   return '<div class="table-wrap"><table><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody>' +
     items.map((i) => '<tr><td>' + esc(i.name) + '</td><td>' + i.qty + '</td><td>' + (i.price != null ? peso(i.price) : '—') + '</td><td>' +
       (i.price != null ? peso(i.price * i.qty) : 'To confirm') + '</td></tr>').join('') +
-    '</tbody><tfoot>' + (discountRow(items, total, fee) > 0 ? '<tr><td colspan="3">Voucher discount</td><td>-' + peso(discountRow(items, total, fee)) + '</td></tr>' : '') + (fee ? '<tr><td colspan="3">Delivery fee</td><td>' + peso(fee) + '</td></tr>' : '') + '<tr><th colspan="3">Total</th><th>' + peso(total) + (unpriced ? ' *' : '') + '</th></tr></tfoot></table></div>' +
+    '</tbody><tfoot>' + (discountRow(items, total) > 0 ? '<tr><td colspan="3">Voucher discount</td><td>-' + peso(discountRow(items, total)) + '</td></tr>' : '') + '<tr><th colspan="3">Total</th><th>' + peso(total) + (unpriced ? ' *' : '') + '</th></tr></tfoot></table></div>' +
     (unpriced ? '<p class="muted">* Some prices will be confirmed by the shop.</p>' : '');
 }
 function detailsOf(o) {
   return '<div class="kv">' +
     '<b>Name</b><span>' + esc(o.name) + '</span>' +
     (o.phone ? '<b>Phone</b><span>' + esc(o.phone) + '</span>' : '') +
-    (o.mode === 'delivery' ? '<b>Address</b><span>' + esc(o.address) + '</span>' + (o.area ? '<b>Area</b><span>' + esc(o.area) + '</span>' : '') : '<b>Pickup</b><span>Pick up at STI Novaliches</span>') +
+    (o.mode === 'delivery' ? '<b>Address</b><span>' + esc(o.address) + '</span>' : '<b>Pickup</b><span>Pick up at STI Novaliches</span>') +
     '<b>Payment</b><span>' + esc(payLabel(o)) + (o.payment === 'gcash' && o.payRef ? ' · Ref ' + esc(o.payRef) : '') + '</span>' +
     (o.notes ? '<b>Notes</b><span>' + esc(o.notes) + '</span>' : '') +
     '</div>' +
@@ -794,8 +730,7 @@ function receiptText(o) {
   const lines = ['WAG & WHISKER', 'Order #' + o.id, fmtDate(o.date), '', 'ITEMS'];
   o.items.forEach((i) => lines.push(row(i.qty + ' x ' + i.name, i.price != null ? peso(i.price * i.qty) : 'To confirm')));
   lines.push('-'.repeat(W));
-  if (discountRow(o.items, o.total, o.deliveryFee) > 0) lines.push(row('VOUCHER ' + (o.voucher || ''), '-' + peso(discountRow(o.items, o.total, o.deliveryFee))));
-  if (o.deliveryFee) lines.push(row('DELIVERY FEE', peso(o.deliveryFee)));
+  if (discountRow(o.items, o.total) > 0) lines.push(row('VOUCHER ' + (o.voucher || ''), '-' + peso(discountRow(o.items, o.total))));
   lines.push(row('TOTAL', peso(o.total) + (o.unpriced ? ' *' : '')));
   if (o.unpriced) lines.push('* Some prices will be confirmed by the shop.');
   lines.push('', o.mode === 'delivery' ? 'Deliver to: ' + o.address : 'Pick up at STI Novaliches');
@@ -812,7 +747,7 @@ function receiptHtml(o) {
     '<div><small class="muted">DATE</small><b>' + esc(fmtDate(o.date)) + '</b></div>' +
     '<div><small class="muted">PAYMENT</small><b>' + esc(payLabel(o)) + '</b></div></div>' +
     stepper(o.status) + reasonHtml(o) +
-    orderTable(o.items, o.total, o.unpriced, o.deliveryFee) +
+    orderTable(o.items, o.total, o.unpriced) +
     detailsOf(o) +
     '<p class="muted"' + (o.status === 'cancelled' ? ' hidden' : '') + '>' + (o.payment === 'cod' ? 'Please have the exact amount ready ' + (o.mode === 'delivery' ? 'when your order arrives.' : 'when you pick up your order.') : 'Send your receipt to the shop so they can check your GCash payment and confirm your order.') + '</p>' +
     '<div class="pills"><a class="btn" href="sms:' + esc(SHOP_PHONE.replace(/\s/g, '')) + '?body=' + encodeURIComponent(receiptText(o)) + '">Text the shop</a>' +
@@ -826,7 +761,7 @@ function reviewHtml() {
   const o = {name: d.name.trim(), phone: d.phone.trim(), mode: S.mode, address: d.address.trim(), notes: d.notes.trim(),
     payment: S.pay, payRef: d.payRef.trim(), proof: S.pay === 'gcash' ? d.proof : ''};
   return '<h2>Review your order</h2>' +
-    orderTable(items, finalTotal(), t.unpriced, deliveryFee()) +
+    orderTable(items, finalTotal(), t.unpriced) +
     detailsOf(o) +
     '<p class="muted">' + (S.pay === 'cod' ? (S.mode === 'delivery' ? 'You will pay the rider in cash when your order arrives.' : 'You will pay in cash when you pick up your order.') : 'The shop will check your GCash payment and confirm your order by text.') + '</p>' +
     '<p class="err">' + esc(S.checkErr) + '</p>' +
@@ -844,8 +779,7 @@ function formHtml() {
       '<button class="pill ' + (S.mode === m ? 'on' : '') + '" data-mode="' + m + '">' + (m === 'pickup' ? 'Pickup' : 'Delivery') + '</button>').join('') + '</div>' +
     '<label>Name<input id="name" value="' + esc(d.name) + '"></label>' +
     '<label>Phone number<input id="phone" type="tel" value="' + esc(d.phone) + '"></label>' +
-    (S.mode === 'delivery' ? '<label>Delivery address<input id="address" value="' + esc(d.address) + '"></label>' +
-      '<p class="strong">Delivery fee: ' + peso(deliveryFee()) + ' · Total: ' + peso(total) + '</p>' : '') +
+    (S.mode === 'delivery' ? '<label>Delivery address<input id="address" value="' + esc(d.address) + '"></label>' : '') +
     '<label>Notes (optional)<input id="notes" value="' + esc(d.notes) + '"></label>' +
     '<p class="sub">Payment</p>' +
     '<div class="pills">' + [['cod', 'Cash on delivery'], ['gcash', 'GCash']].map(([k, l]) =>
@@ -940,7 +874,7 @@ async function placeNow() {
   const order = { stocked: true,
     id: Date.now().toString(36).toUpperCase(), date: new Date().toISOString(), username: S.customer.username,
     name: d.name.trim(), phone: d.phone.trim(), email: S.customer.email,
-    mode: S.mode, address: S.mode === 'delivery' ? d.address.trim() : '', deliveryFee: deliveryFee(), notes: d.notes.trim(),
+    mode: S.mode, address: S.mode === 'delivery' ? d.address.trim() : '', notes: d.notes.trim(),
     payment: S.pay, payRef: S.pay === 'gcash' ? d.payRef.trim() : '', proof: S.pay === 'gcash' ? d.proof : '',
     items: items, total: finalTotal(), voucher: discountOf(t.total) ? S.voucher : '', unpriced: t.unpriced, status: 'received'
   };
@@ -959,7 +893,7 @@ async function placeNow() {
 }
 const ME_TABS = [['received', '🧾', 'Placed'], ['confirmed', '📦', 'Confirmed'], ['ready', '🚚', 'Ready'], ['completed', '⭐', 'Completed']];
 const avatar = (photo) => photo ? '<img src="' + esc(photo) + '" alt="Profile photo">' : '👤';
-  function editHtml(c, photo) {
+function editHtml(c, photo) {
   const field = (id, label, value, type) => '<label>' + label + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(value || '') + '"></label>';
   return '<div class="sc-box"><b>Edit profile</b><div class="sc-v"><span class="ava big-ava" id="mePreview">' + avatar(photo) + '</span><button class="small" id="dropPhoto">Remove photo</button></div>' +
     '<label>Profile photo<input id="mePhotoFile" type="file" accept="image/*"></label>' +
@@ -1008,7 +942,7 @@ function renderOrders() {
   const tab = ME_TABS.find((t) => t[0] === S.meTab);
   $('ordbody').innerHTML = '<div class="sc-v"><h3>' + (tab ? tab[2] + ' orders' : 'All my orders') + '</h3><button class="small" id="closeOrders">Close</button></div>' +
     (list.length ? list.map((o) => '<div class="sc-box"><div class="sc-v"><b>#' + esc(o.id) + '</b><span class="muted">' + esc(fmtDate(o.date)) + '</span></div>' +
-      stepper(o.status) + reasonHtml(o) + orderTable(o.items, o.total, o.unpriced, o.deliveryFee) + '<button class="solid small" data-again="' + esc(o.id) + '" style="align-self:flex-start">🔁 Order again</button>' + rateButtons(o) + '</div>').join('') : '<div class="sc-box">No orders here yet.</div>');
+      stepper(o.status) + reasonHtml(o) + orderTable(o.items, o.total, o.unpriced) + rateButtons(o) + '</div>').join('') : '<div class="sc-box">No orders here yet.</div>');
 }
 const rateButtons = (o) => o.status !== 'completed' ? '' : '<div class="pills">' + o.items.filter((i) => product(i.id) && !product(i.id).archived).map((i) => '<button class="small" data-rate="' + i.id + '">★ Rate ' + esc(i.name) + '</button>').join('') + '</div>';
 function openOrders(tab) {
@@ -1157,15 +1091,10 @@ function submitProduct() {
   if (!saveProducts(old ? PRODUCTS.map((p) => p.id === old.id ? item : p) : PRODUCTS.concat(item))) { $('pfErr').textContent = 'Could not save. Browser storage may be full.'; return; }
   S.edit = null; S.photo = ''; renderAll(); renderAdmin();
 }
-async function toggleArchive(id) {
-  let p = product(id);
+function toggleArchive(id) {
+  const p = product(id);
   if (p && p.archived && p.stock <= 0) { S.tab = 'products'; S.edit = id; S.photo = ''; renderAdmin(); $('pfErr').textContent = 'Sold out. Add stock and save to return it to the shop.'; return; }
-  if (!p) return;
-  if (!p.archived) {
-    if (!await ask('Archive product?', p.name + ' will be hidden from customers. You can unarchive it later.', 'Yes, archive', 'Keep it')) return;
-    p = product(id);
-    if (!p || p.archived) return;
-  }
+  if (!p) return; // no confirm box: some previews block it, and Unarchive undoes this
   const list = PRODUCTS.map((x) => x.id === id ? Object.assign({}, x, {archived: !x.archived}) : x);
   const saved = saveProducts(list);
   if (!saved) PRODUCTS = list; // still works until the page is closed
@@ -1183,7 +1112,7 @@ function ordersHtml() {
   return '<div class="receipt-head">' + stat('ALL ORDERS', all.length) + stat('OPEN', list.filter((o) => o.status !== 'completed' && o.status !== 'cancelled').length) +
     stat('COMPLETED', list.filter((o) => o.status === 'completed').length) + stat('CANCELLED', all.length - list.length) + '</div>' + cancelBanner() +
     (list.length ? list.map((o) => '<div class="order-card"><b>#' + esc(o.id) + ' · ' + esc(fmtDate(o.date)) + '</b>' +
-      orderTable(o.items, o.total, o.unpriced, o.deliveryFee) + detailsOf(o) + '<p class="sub">Order status</p>' +
+      orderTable(o.items, o.total, o.unpriced) + detailsOf(o) + '<p class="sub">Order status</p>' +
       (o.status === 'cancelled' ? '<p class="err">Cancelled</p>' + reasonHtml(o) : '<div class="pills">' +
         STAGES.map(([k, l]) => '<button class="pill ' + (o.status === k ? 'on' : '') + '" data-status="' + k + '" data-order="' + esc(o.id) + '">' + l + '</button>').join('') +
         (o.status === 'completed' ? '' : '<button class="link" data-status="cancelled" data-order="' + esc(o.id) + '">Cancel order</button>') + '</div>') +
@@ -1295,25 +1224,6 @@ function profileHtml() {
     stat('ALL ORDERS', orders.length) + stat('TOTAL SALES', peso(d.total)) + stat('ACTIVE PRODUCTS', activeProducts().length) + stat('ARCHIVED PRODUCTS', PRODUCTS.length - activeProducts().length) + '</div>' +
     '<p class="sub">Users (' + names.length + ')</p>' + miniTable(['Name', 'Username'], names.map((u) => [esc(acc[u].name || ''), '@' + esc(u)]), 'No registered users yet.');
 }
-function adminAlerts() {
-  const fresh = ordersList().filter((o) => o.status === 'received').length;
-  const low = activeProducts().filter((p) => stockState(p) === 'low');
-  return (fresh ? '<div class="notice stack" role="status"><span>🛎️ <b>' + fresh + ' new order(s)</b> waiting for confirmation.</span><button data-tab="orders" style="align-self:flex-start">View orders</button></div>' : '') +
-    (low.length ? '<div class="notice bad stack" role="status"><span>🔔 <b>Low stock:</b> ' + low.map((p) => esc(p.name) + ' (' + p.stock + ' left)').join(', ') + '</span><button data-tab="products" style="align-self:flex-start">Restock</button></div>' : '');
-}
-function settingsHtml() {
-  return '<p class="sub">📢 Announcement or promo banner</p><label>Message<textarea class="set" id="setText" rows="3" maxlength="200">' + esc(SETTINGS.announcement) + '</textarea></label>' +
-    '<label class="sc-all"><input type="checkbox" id="setOn"' + (SETTINGS.announce ? ' checked' : '') + '>Show the banner to customers</label>' +
-    '<p class="sub">💬 Chat button</p><label>Facebook Page username or m.me link<input id="setChat" value="' + esc(SETTINGS.messenger) + '"></label><p class="muted">Leave empty to open a text message to the shop instead.</p>' +
-    '<button class="solid" id="saveSettings" style="align-self:flex-start">Save settings</button><p class="strong" id="setMsg" role="status">' + esc(S.setMsg || '') + '</p>';
-}
-async function saveSettings() {
-  const chat = $('setChat').value.trim().replace(/^https?:\/\//i, '').replace(/^(www\.)?(m\.me|facebook\.com|fb\.com)\//i, '').replace(/[/?#].*$/, '').replace(/^@/, '');
-  const next = {announce: $('setOn').checked, announcement: $('setText').value.trim(), messenger: chat};
-  $('setMsg').textContent = 'Saving...';
-  try { await window.CLOUD.saveSettings(next); SETTINGS = next; S.setMsg = 'Settings saved.'; renderExtras(); renderAdmin(); }
-  catch (e) { $('setMsg').textContent = 'Could not save. Check that the new security rules were published.'; }
-}
 function renderAdmin() {
   const on = location.hash === '#admin';
   document.body.classList.toggle('admin-on', on);
@@ -1327,10 +1237,9 @@ function renderAdmin() {
       '<p class="err" id="adminErr" role="alert">' + esc(S.loginErr || '') + '</p><button class="solid" id="adminLogin" style="align-self:flex-start">Open</button>';
     return;
   }
-  const tabs = [['dashboard', 'Dashboard'], ['products', 'Products'], ['orders', 'Orders'], ['sales', 'Sales report'], ['settings', 'Settings']];
-  const waiting = ordersList().filter((o) => o.status === 'received').length;
-  const view = {dashboard: dashboardHtml, products: inventoryHtml, orders: ordersHtml, sales: salesHtml, settings: settingsHtml, profile: profileHtml}[S.tab];
-  $('adminBody').innerHTML = soldOutBanner() + '<div id="alerts">' + adminAlerts() + '</div><div class="pills">' + tabs.map(([k, l]) => '<button class="pill ' + (S.tab === k ? 'on' : '') + '" data-tab="' + k + '">' + l + (k === 'orders' && waiting ? ' (' + waiting + ' new)' : '') + '</button>').join('') + '</div>' + view() + '<button class="link" id="adminOut" style="align-self:flex-start">Log out admin</button>';
+  const tabs = [['dashboard', 'Dashboard'], ['products', 'Products'], ['orders', 'Orders'], ['sales', 'Sales report']];
+  const view = {dashboard: dashboardHtml, products: inventoryHtml, orders: ordersHtml, sales: salesHtml, profile: profileHtml}[S.tab];
+  $('adminBody').innerHTML = soldOutBanner() + '<div class="pills">' + tabs.map(([k, l]) => '<button class="pill ' + (S.tab === k ? 'on' : '') + '" data-tab="' + k + '">' + l + '</button>').join('') + '</div>' + view() + '<button class="link" id="adminOut" style="align-self:flex-start">Log out admin</button>';
 }
 async function openAdmin() {
   if (!window.CLOUD) { $('adminErr').textContent = 'Cannot reach the online database. Check your internet and reload.'; return; }
@@ -1342,18 +1251,16 @@ async function openAdmin() {
   catch (e) { S.loginErr = e.message === 'not-admin' ? 'That account is not an admin.' : authMessage(e); }
   renderAdmin();
 }
-async function setStatus(id, status) {
-  let list = ordersList();
-  let o = list.find((x) => x.id === id);
+function setStatus(id, status) {
+  const list = ordersList();
+  const o = list.find((x) => x.id === id);
   if (!o || o.status === 'cancelled') return;
   if (status === o.status) return;
   if (status === 'cancelled') {
     if (o.status === 'completed') return;
-    const ok = await ask('Cancel order #' + o.id + '?', 'This cannot be undone. The items will go back to stock and the customer will be told.', 'Yes, cancel order', 'Keep order', true);
-    if (!ok) return;
-    list = ordersList(); o = list.find((x) => x.id === id); // may have changed while asking
-    if (!o || o.status === 'cancelled' || o.status === 'completed') return;
-    o.reason = ok.text;
+    const reason = prompt('Cancel order #' + o.id + '? Type the reason the customer will see, or press Cancel to keep the order.', '');
+    if (reason === null) return;
+    o.reason = reason.trim();
   }
   o.status = status;
   o.seen = false; // shows a notice to the customer until they dismiss it
@@ -1371,8 +1278,7 @@ function refresh() {
   if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && el.id !== 'search' && el.type !== 'checkbox') { redrawLater = true; return; }
   redrawLater = false;
   if (S.editMe) { renderNotices(); renderHeader(); renderGrid(); } else renderAll();
-  if (location.hash === '#admin' && S.edit === null && !(S.admin && (S.tab === 'profile' || S.tab === 'settings'))) renderAdmin();
-  else if ($('alerts')) $('alerts').innerHTML = adminAlerts(); // keep alerts live without wiping a form
+  if (location.hash === '#admin' && S.edit === null && !(S.admin && S.tab === 'profile')) renderAdmin();
 }
 document.addEventListener('focusout', () => { if (redrawLater) setTimeout(refresh, 200); });
 function cloudNote(msg) { $('cloudMsg').textContent = msg; $('cloudMsg').hidden = !msg; }
@@ -1474,8 +1380,7 @@ S.cart[id] = (S.cart[id] || 0) + 1; delete S.skip[id]; S.lastOrderId = null; sav
 }
 function changeQty(id, d) {
 const n = Math.min((S.cart[id] || 0) + d, stockOf(id));
-if (n <= 0) return removeFromCart(id);
-S.cart[id] = n;
+if (n <= 0) delete S.cart[id]; else S.cart[id] = n;
 saveCart(); renderAll();
 }
 /* ----- events ----- */
@@ -1490,7 +1395,7 @@ if (b && b.id === 'vRemove') { S.voucher = ''; S.vMsg = ''; renderAll(); return;
 if (b && b.id === 'forgotLink') { setAuthMode('forgot'); return; }
 if (b && b.id === 'editMe') { S.editMe = !S.editMe; S.mePhoto = null; S.meMsg = ''; renderMe(); return; }
 if (b && b.id === 'saveMe') { saveMe(); return; }
-if (b && b.id === 'dropPhoto') { ask('Remove photo?', 'Your profile photo will be removed after you save.', 'Yes, remove', 'Keep it').then((ok) => { if (ok && $('mePreview')) { S.mePhoto = ''; $('mePreview').innerHTML = '👤'; } }); return; }
+if (b && b.id === 'dropPhoto') { S.mePhoto = ''; $('mePreview').innerHTML = '👤'; return; }
 if (b && b.id === 'bell') { openBell(); return; }
 if (t.id === 'noteview' || (b && b.id === 'closeNotes')) { $('noteview').hidden = true; return; }
 if (t.id === 'ordview' || (b && b.id === 'closeOrders')) { S.meTab = null; renderMe(); return; }
@@ -1514,15 +1419,14 @@ if (b.dataset.auth) { setAuthMode(b.dataset.auth); return; }
 if (b.dataset.filter) { S.filter = b.dataset.filter; document.querySelectorAll('[data-filter]').forEach((x) => x.className = 'pill' + (x === b ? ' on' : '')); renderGrid(); return; }
 if (b.dataset.add) { addToCart(b.dataset.add); return; }
 if (b.dataset.qty) { changeQty(b.dataset.qty, Number(b.dataset.d)); return; }
-if (b.dataset.remove) { removeFromCart(b.dataset.remove); return; }
-if (b.dataset.again) { orderAgain(b.dataset.again); return; }
+if (b.dataset.remove) { delete S.cart[b.dataset.remove]; saveCart(); renderAll(); return; }
 if (b.dataset.mode) { setMode(b.dataset.mode); return; }
 if (b.dataset.pay) { setPay(b.dataset.pay); return; }
 if (b.dataset.status) { setStatus(b.dataset.order, b.dataset.status); return; }
 if (b.dataset.copy) { copyText(b.dataset.copy).then(() => { b.textContent = 'Copied'; }); return; }
 if (b.dataset.dismissc) { S.justCancelled = null; renderAdmin(); return; }
 if (b.dataset.seen) { markSeen(b.dataset.seen); return; }
-if (b.dataset.tab) { S.setMsg = ''; S.adminMsg = ''; S.tab = b.dataset.tab; S.edit = null; renderAdmin(); return; }
+if (b.dataset.tab) { S.adminMsg = ''; S.tab = b.dataset.tab; S.edit = null; renderAdmin(); return; }
 if (b.dataset.view) { S.stockView = b.dataset.view; renderAdmin(); return; }
 if (b.dataset.archive) { toggleArchive(b.dataset.archive); return; }
 if (b.dataset.month) { S.monthShift = (S.monthShift || 0) + Number(b.dataset.month); S.dayPick = 0; renderAdmin(); return; }
@@ -1537,7 +1441,6 @@ switch (b.id) {
   case 'saveProduct': submitProduct(); break;
   case 'cancelEdit': S.edit = null; renderAdmin(); break;
   case 'repSales': salesReport(); break;
-  case 'saveSettings': saveSettings(); break;
   case 'saveProfile': saveProfile(); break;
   case 'saveReport': saveReport(); break;
   case 'closeReport': $('rview').hidden = true; break;
@@ -1565,12 +1468,6 @@ document.addEventListener('change', (ev) => {
   else return;
   renderAll();
 });
-$('askview').addEventListener('click', (ev) => {
-  ev.stopPropagation();
-  if (answer && (ev.target.id === 'askview' || ev.target.id === 'askNo')) answer(false);
-  else if (answer && ev.target.id === 'askYes') answer(true);
-});
-window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && answer) { ev.stopPropagation(); answer(false); } }, true);
 document.addEventListener('keydown', (ev) => {
 if (ev.key === 'Escape' && !$('auth').hidden) closeAuth();
   else if (ev.key === 'Escape' && S.view) closeProduct();
@@ -1590,7 +1487,6 @@ document.addEventListener('change', async (ev) => {
 });
 
 renderAll();
-renderExtras();
 renderAdmin();
 </script>
 <script type="module">
@@ -1630,19 +1526,7 @@ onSnapshot(collection(db, 'products'), (snap) => {
 }, failed);
 onSnapshot(collection(db, 'reviews'), (snap) => { REVIEWS = snap.docs.map((d) => d.data()).sort((a, b) => a.date.localeCompare(b.date)); refresh(); }, failed);
 
-onSnapshot(doc(db, 'settings', 'shop'), (d) => { if (d.exists()) { SETTINGS = Object.assign({announce: false, announcement: '', messenger: ''}, d.data()); renderExtras(); refresh(); } }, () => {}); // shop still works if settings cannot be read
-const watchOrders = (q) => {
-  let known = null;
-  return onSnapshot(q, (snap) => {
-    DB.orders = snap.docs.map((d) => d.data()).sort((a, b) => b.date.localeCompare(a.date));
-    if (CLOUD.isAdmin) {
-      const fresh = known ? DB.orders.filter((o) => !known.has(o.id)) : [];
-      known = new Set(DB.orders.map((o) => o.id));
-      if (fresh.length) toast('🛎️ New order #' + fresh[0].id + ' from ' + fresh[0].name);
-    }
-    refresh();
-  }, failed);
-};
+const watchOrders = (q) => onSnapshot(q, (snap) => { DB.orders = snap.docs.map((d) => d.data()).sort((a, b) => b.date.localeCompare(a.date)); refresh(); }, failed);
 let session = 0;
 onAuthStateChanged(auth, async (user) => {
   const now = ++session;
@@ -1690,7 +1574,6 @@ const CLOUD = {
   },
   logOut: () => signOut(auth).catch(failed),
   reset: (email) => sendPasswordResetEmail(auth, email),
-  saveSettings: (v) => setDoc(doc(db, 'settings', 'shop'), clean(v)),
   saveMe: (changes) => updateDoc(doc(db, 'users', auth.currentUser.uid), changes),
   saveReview: (r) => setDoc(doc(db, 'reviews', r.product + '_' + auth.currentUser.uid), Object.assign({uid: auth.currentUser.uid}, r)),
   async placeOrder(order) {
